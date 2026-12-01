@@ -102,7 +102,7 @@ public class ProductService {
    }
 
    @Transactional(readOnly = true)
-   @PreAuthorize("hasRole('ADMIN', 'EMPLOYEE')")
+   @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
    public Page<ProductSummaryResponse> findAll(ProductFilterRequest filterRequest, Pageable pageable) {
       log.info("Consulta de produtos: filtro={}", filterRequest);
 
@@ -135,6 +135,5 @@ public class ProductService {
                  return new ResourceNotFoundException("Produto não encontrado");
               });
    }
-
 
 }
