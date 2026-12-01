@@ -6,7 +6,7 @@ import com.ferreiradev.sistemamercado.category.dto.CategoryResponse;
 import com.ferreiradev.sistemamercado.category.dto.CategoryUpdateRequest;
 import com.ferreiradev.sistemamercado.category.mapper.CategoryMapper;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
-import com.ferreiradev.sistemamercado.common.exception.NotFoundException;
+import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,7 +55,7 @@ public class CategoryService {
       Category category = categoryRepository.findByIdAndBusinessId(id, businessId)
               .orElseThrow(() -> {
                  log.warn("Categoria não encontrada: id={}, name={}", id, request.name());
-                 return new NotFoundException("Categoria não encontrada");
+                 return new ResourceNotFoundException("Categoria não encontrada");
               });
 
       if (request.name() != null) {
@@ -95,7 +95,7 @@ public class CategoryService {
       Category category = categoryRepository.findByIdAndBusinessId(id, currentUser.getBusinessId())
               .orElseThrow(() -> {
                  log.warn("Busca falhou: categoria não encontrada com id={}", id);
-                 return new NotFoundException("Categoria não encontrada");
+                 return new ResourceNotFoundException("Categoria não encontrada");
               });
 
       log.info("Busca retornada: id={}, name={}", category.getId(), category.getName());

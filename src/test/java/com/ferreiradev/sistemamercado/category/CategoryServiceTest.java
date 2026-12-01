@@ -6,7 +6,7 @@ import com.ferreiradev.sistemamercado.category.dto.CategoryResponse;
 import com.ferreiradev.sistemamercado.category.dto.CategoryUpdateRequest;
 import com.ferreiradev.sistemamercado.category.mapper.CategoryMapper;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
-import com.ferreiradev.sistemamercado.common.exception.NotFoundException;
+import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -172,7 +172,7 @@ class CategoryServiceTest {
       when(categoryRepository.findByIdAndBusinessId(id, businessId)).thenReturn(Optional.empty());
 
       assertThatThrownBy(() -> service.update(id, request))
-              .isInstanceOf(NotFoundException.class)
+              .isInstanceOf(ResourceNotFoundException.class)
               .hasMessage("Categoria não encontrada");
 
       verifyNoInteractions(mapper);
@@ -280,7 +280,7 @@ class CategoryServiceTest {
       when(categoryRepository.findByIdAndBusinessId(id, businessId)).thenReturn(Optional.empty());
 
       assertThatThrownBy(() -> service.findById(id))
-              .isInstanceOf(NotFoundException.class)
+              .isInstanceOf(ResourceNotFoundException.class)
               .hasMessage("Categoria não encontrada");
 
       verifyNoInteractions(mapper);
