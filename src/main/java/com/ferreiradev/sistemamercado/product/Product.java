@@ -61,11 +61,11 @@ public class Product extends BaseAudit {
 
    @Builder
    private Product(UUID businessId, String internalCode, String name, Category category,
-                  UnitType unit, BigDecimal price, BigDecimal costPrice, Integer stockMinimum) {
+                   UnitType unit, BigDecimal price, BigDecimal costPrice, Integer stockMinimum) {
 
       if (businessId == null) throw new BusinessException("Negócio é obrigatório");
-      if (name == null || name.isBlank()) throw new BusinessException("Nome do produto é obrigatório");
       if (category == null) throw new BusinessException("Categoria é obrigatória");
+      validateName(name);
       validatePrice(price);
       validateCostPrice(costPrice);
       validateStockMinimum(stockMinimum);
@@ -80,6 +80,53 @@ public class Product extends BaseAudit {
       this.unit = unit != null ? unit : UnitType.UN;
       this.stockMinimum = stockMinimum;
       this.active = true;
+   }
+
+   // metodo de dominio para atualizar objeto
+   public void update(String name,
+                      BigDecimal price,
+                      BigDecimal costPrice,
+                      Category category,
+                      String internalCode,
+                      UnitType unit,
+                      Integer stockMinimum) {
+
+      // valida o que foi enviado
+      if (name != null) validateName(name);
+      if (price != null) validatePrice(price);
+      if (costPrice != null) validateCostPrice(costPrice);
+      if (stockMinimum != null) validateStockMinimum(stockMinimum);
+
+      // aplica somente o que foi enviado
+      if (name != null) this.name = name.trim();
+      if (price != null) this.price = price;
+      if (costPrice != null) this.costPrice = costPrice;
+      if (category != null) this.category = category;
+      if (internalCode != null) this.internalCode = internalCode;
+      if (unit != null) this.unit = unit;
+      if (stockMinimum != null) this.stockMinimum = stockMinimum;
+   }
+
+   // metodo de dominio para alterar preço
+   public void changePrice(BigDecimal newPrice) {
+      validatePrice(newPrice);
+      this.price = newPrice;
+   }
+
+   // metodo de dominio para ativar/desativar obejto
+   public void deactivate() {
+      this.active = false;
+   }
+
+   public void activate() {
+      this.active = true;
+   }
+
+   // Metodos de utilitarios para validar campos
+   private static void validateName(String name) {
+      if (name == null || name.isBlank()) {
+         throw new BusinessException("Nome do produto é obrigatório");
+      }
    }
 
    private static void validatePrice(BigDecimal price) {
@@ -98,14 +145,6 @@ public class Product extends BaseAudit {
       if (costPrice != null && costPrice.signum() < 0) {
          throw new BusinessException("Custo não pode ser negativo");
       }
-   }
-
-   public void deactivate() {
-      this.active = false;
-   }
-
-   public void activate() {
-      this.active = true;
    }
 
    @Override

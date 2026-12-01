@@ -1,5 +1,6 @@
 package com.ferreiradev.sistemamercado.product.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ferreiradev.sistemamercado.product.enums.UnitType;
 import lombok.Builder;
 
@@ -20,7 +21,9 @@ public record ProductResponse(
         int stock,
         Integer stockMinimum,
         boolean active,
-        Instant createdAt
+        Instant createdAt,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Instant updatedAt
 
 ) {
 }
