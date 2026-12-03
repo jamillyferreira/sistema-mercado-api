@@ -10,7 +10,7 @@ import com.ferreiradev.sistemamercado.common.exception.InvalidCredentialsExcepti
 import com.ferreiradev.sistemamercado.config.security.JwtService;
 import com.ferreiradev.sistemamercado.user.User;
 import com.ferreiradev.sistemamercado.user.UserRepository;
-import com.ferreiradev.sistemamercado.user.dto.response.UserResponse;
+import com.ferreiradev.sistemamercado.user.dto.UserResponse;
 import com.ferreiradev.sistemamercado.user.enums.Role;
 import com.ferreiradev.sistemamercado.user.mapper.UserMapper;
 import org.junit.jupiter.api.Test;
