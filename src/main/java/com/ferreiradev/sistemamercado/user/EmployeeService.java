@@ -1,11 +1,11 @@
 package com.ferreiradev.sistemamercado.user;
 
 
+import com.ferreiradev.sistemamercado.common.exception.ResourceConflictException;
 import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
 import com.ferreiradev.sistemamercado.user.dto.*;
 import com.ferreiradev.sistemamercado.user.enums.Role;
-import com.ferreiradev.sistemamercado.user.exception.UsernameAlreadyExistsException;
 import com.ferreiradev.sistemamercado.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,7 +36,7 @@ public class EmployeeService {
       String username = request.username().trim();
       if (userRepository.existsByUsernameIgnoreCase(username)) {
          log.warn("Username já existe no sistema");
-         throw new UsernameAlreadyExistsException("Username já está em uso");
+         throw new ResourceConflictException("Username já está em uso");
       }
 
       String hashedPassword = passwordEncoder.encode(request.password());
@@ -65,7 +65,7 @@ public class EmployeeService {
          if (!username.equalsIgnoreCase(employee.getUsername())
                  && userRepository.existsByUsernameIgnoreCase(username)) {
             log.warn("Username já existe no sistema");
-            throw new UsernameAlreadyExistsException("Username já está em uso");
+            throw new ResourceConflictException("Username já está em uso");
          }
       }
       // atualiza o funcionario
