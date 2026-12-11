@@ -3,13 +3,13 @@ package com.ferreiradev.sistemamercado.user;
 import com.ferreiradev.sistemamercado.business.BusinessService;
 import com.ferreiradev.sistemamercado.business.dto.BusinessResponse;
 import com.ferreiradev.sistemamercado.business.dto.BusinessUpdateRequest;
+import com.ferreiradev.sistemamercado.common.exception.BusinessException;
 import com.ferreiradev.sistemamercado.common.exception.EmailAlreadyExistsException;
 import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
 import com.ferreiradev.sistemamercado.user.dto.AdminProfileResponse;
 import com.ferreiradev.sistemamercado.user.dto.AdminProfileUpdateRequest;
 import com.ferreiradev.sistemamercado.user.dto.UserResponse;
-import com.ferreiradev.sistemamercado.user.exception.UsernameAlreadyExistsException;
 import com.ferreiradev.sistemamercado.user.mapper.UserMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -164,7 +164,7 @@ class AdminServiceTest {
       when(userRepository.existsByUsernameIgnoreCase("outro.admin")).thenReturn(true);
 
       assertThatThrownBy(() -> adminService.updateProfile(request))
-              .isInstanceOf(UsernameAlreadyExistsException.class)
+              .isInstanceOf(BusinessException.class)
               .hasMessage("Username já está em uso");
 
       verify(userRepository, never()).existsByEmailIgnoreCase(any());
