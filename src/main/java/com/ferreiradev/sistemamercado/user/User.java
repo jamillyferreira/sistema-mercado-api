@@ -54,7 +54,7 @@ public class User extends BaseAudit {
    private Long version;
 
    // Construtor privado
-   private User() {
+   protected User() {
    }
 
    // Um factory para criar um admin
@@ -63,7 +63,7 @@ public class User extends BaseAudit {
       validatePasswordHash(passwordHash);
 
       User user = new User();
-      user.name = name;
+      user.name = validateName(name);
       user.email = validEmail;
       user.passwordHash = passwordHash; // sempre armazena HASH, nunca texto puro
       user.businessId = businessId;
@@ -77,7 +77,7 @@ public class User extends BaseAudit {
       validatePasswordHash(passwordHash);
 
       User user = new User();
-      user.name = name;
+      user.name = validateName(name);
       user.username = validUsername;
       user.passwordHash = passwordHash;
       user.role = Role.EMPLOYEE;
@@ -114,6 +114,12 @@ public class User extends BaseAudit {
       this.active = true;
    }
 
+   private static String validateName(String name) {
+      if (name == null || name.isBlank()) {
+         throw new BusinessException("Nome é obrigatório");
+      }
+      return name.trim();
+   }
 
    // metodos de dominio de validacao
    private static String validateEmail(String email) {
@@ -123,7 +129,7 @@ public class User extends BaseAudit {
 
       String normalizedEmail = email.trim().toLowerCase();
       if (!normalizedEmail.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")) {
-         throw new InvalidEmailException("E-mail inválido");
+         throw new BusinessException("E-mail inválido");
       }
       return normalizedEmail;
    }
@@ -134,7 +140,7 @@ public class User extends BaseAudit {
       }
       String normalized = username.trim();
       if (!normalized.matches("^[a-zA-Z0-9._-]{3,50}$")) {
-         throw new InvalidUsernameException("Username é inválido");
+         throw new BusinessException("Username é inválido");
       }
       return normalized;
    }

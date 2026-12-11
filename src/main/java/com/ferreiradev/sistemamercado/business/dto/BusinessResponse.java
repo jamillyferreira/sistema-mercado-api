@@ -16,4 +16,3 @@ public record BusinessResponse(
         String cnpj
 ) {
 }
-,
