@@ -3,7 +3,7 @@ package com.ferreiradev.sistemamercado.user;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
 import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
-import com.ferreiradev.sistemamercado.user.dto.EmployeeRequest;
+import com.ferreiradev.sistemamercado.user.dto.EmployeeCreateRequest;
 import com.ferreiradev.sistemamercado.user.dto.UserFilterRequest;
 import com.ferreiradev.sistemamercado.user.dto.UserResponse;
 import com.ferreiradev.sistemamercado.user.dto.UserStatusResponse;
@@ -47,14 +47,14 @@ class UserServiceTest {
    private UserMapper mapper;
 
    @InjectMocks
-   private UserService userService;
+   private EmployeeService employeeService;
 
 
    @Test
    void createEmployee_DeveCriarFuncionarioComSucesso() {
       UUID businessId = UUID.randomUUID();
       UUID userId = UUID.randomUUID();
-      var request = EmployeeRequest.builder()
+      var request = EmployeeCreateRequest.builder()
               .name("Ana Caroline")
               .username("carol.brito")
               .password("carol123")
@@ -75,7 +75,7 @@ class UserServiceTest {
       when(userRepository.save(any(User.class))).thenAnswer(i -> i.getArgument(0));
       when(mapper.toResponse(any(User.class))).thenReturn(response);
 
-      UserResponse result = userService.createEmployee(request);
+      UserResponse result = employeeService.createEmployee(request);
       ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
       verify(userRepository).save(captor.capture());
       User savedEmployee = captor.getValue();
@@ -93,7 +93,7 @@ class UserServiceTest {
    void createEmployee_DeveLancarExcecao_QuandoExisteUsername() {
       UUID businessId = UUID.randomUUID();
 
-      var request = EmployeeRequest.builder()
+      var request = EmployeeCreateRequest.builder()
               .name("Ana Caroline")
               .username("carol.brito")
               .password("carol123")
@@ -102,7 +102,7 @@ class UserServiceTest {
       when(currentUser.getBusinessId()).thenReturn(businessId);
       when(userRepository.existsByUsernameIgnoreCase(request.username())).thenReturn(true);
 
-      assertThrows(UsernameAlreadyExistsException.class, () -> userService.createEmployee(request));
+      assertThrows(UsernameAlreadyExistsException.class, () -> employeeService.createEmployee(request));
       verifyNoInteractions(mapper, passwordEncoder);
       verify(userRepository, never()).save(any(User.class));
 
@@ -125,7 +125,7 @@ class UserServiceTest {
       when(userRepository.saveAndFlush(user)).thenReturn(user);
       when(mapper.toStatusResponse(user)).thenReturn(response);
 
-      UserStatusResponse result = userService.deactivateEmployee(userId);
+      UserStatusResponse result = employeeService.deactivateEmployee(userId);
 
       assertEquals(response, result);
       InOrder inOrder = inOrder(user, userRepository);
@@ -152,7 +152,7 @@ class UserServiceTest {
       when(userRepository.saveAndFlush(user)).thenReturn(user);
       when(mapper.toStatusResponse(user)).thenReturn(response);
 
-      UserStatusResponse result = userService.activateEmployee(userId);
+      UserStatusResponse result = employeeService.activateEmployee(userId);
       assertEquals(response, result);
       verify(user).activate();
       verify(userRepository).saveAndFlush(user);
@@ -167,7 +167,7 @@ class UserServiceTest {
       when(currentUser.getBusinessId()).thenReturn(businessId);
       when(userRepository.findByIdAndBusinessId(userId, businessId)).thenReturn(Optional.empty());
 
-      assertThrows(ResourceNotFoundException.class, () -> userService.deactivateEmployee(userId));
+      assertThrows(ResourceNotFoundException.class, () -> employeeService.deactivateEmployee(userId));
 
       verify(userRepository, never()).saveAndFlush(any());
    }
@@ -182,7 +182,7 @@ class UserServiceTest {
       when(userRepository.findByIdAndBusinessId(userId, businessId)).thenReturn(Optional.of(admin));
       when(admin.getRole()).thenReturn(Role.ADMIN);
 
-      assertThrows(BusinessException.class, () -> userService.deactivateEmployee(userId));
+      assertThrows(ResourceNotFoundException.class, () -> employeeService.deactivateEmployee(userId));
       verify(admin, never()).deactivate();
       verify(userRepository, never()).saveAndFlush(any());
    }
@@ -199,7 +199,7 @@ class UserServiceTest {
       when(employee.getRole()).thenReturn(Role.EMPLOYEE);
       when(mapper.toResponse(employee)).thenReturn(response);
 
-      UserResponse result = userService.findById(userId);
+      UserResponse result = employeeService.findByIdEmployee(userId);
       assertEquals(response, result);
 
       verify(userRepository).findByIdAndBusinessId(userId, businessId);
@@ -214,7 +214,7 @@ class UserServiceTest {
       when(currentUser.getBusinessId()).thenReturn(businessId);
       when(userRepository.findByIdAndBusinessId(userId, businessId)).thenReturn(Optional.empty());
 
-      assertThrows(ResourceNotFoundException.class, () -> userService.findById(userId));
+      assertThrows(ResourceNotFoundException.class, () -> employeeService.findByIdEmployee(userId));
       verifyNoInteractions(passwordEncoder, mapper);
    }
 
@@ -238,7 +238,7 @@ class UserServiceTest {
       when(mapper.toResponse(user1)).thenReturn(response1);
       when(mapper.toResponse(user2)).thenReturn(response2);
 
-      Page<UserResponse> result = userService.findAll(filterRequest, pageable);
+      Page<UserResponse> result = employeeService.findAllEmployee(filterRequest, pageable);
       assertThat(result.getContent()).containsExactly(response1, response2);
       assertThat(page.getTotalElements()).isEqualTo(2);
       assertThat(result.getNumber()).isZero();
@@ -256,7 +256,7 @@ class UserServiceTest {
       when(userRepository.findAll(ArgumentMatchers.<Specification<User>>any(), eq(pageable)))
               .thenReturn(Page.empty(pageable));
 
-      Page<UserResponse> result = userService.findAll(filter, pageable);
+      Page<UserResponse> result = employeeService.findAllEmployee(filter, pageable);
 
       assertThat(result.getContent()).isEmpty();
       assertThat(result.getTotalElements()).isZero();
