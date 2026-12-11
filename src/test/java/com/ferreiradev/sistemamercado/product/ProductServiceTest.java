@@ -324,4 +324,54 @@ class ProductServiceTest {
       verifyNoInteractions(mapper);
    }
 
+   @Test
+   void findById_DeveRetornarProdutoDoAdmin() {
+      UUID productId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+      Product product = mock(Product.class);
+      ProductResponse response = ProductResponse.builder().id(productId).name("Arroz").build();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.isAdmin()).thenReturn(true);
+      when(productRepository.findByIdAndBusinessId(productId, businessId)).thenReturn(Optional.of(product));
+      when(mapper.toResponse(product)).thenReturn(response);
+
+      assertThat(productService.findById(productId)).isEqualTo(response);
+      verify(productRepository).findByIdAndBusinessId(productId, businessId);
+      verify(mapper).toResponse(product);
+   }
+
+   @Test
+   void findById_ProdutoInativoNaoDeveSerExibidoAoFuncionario() {
+      UUID productId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+      Product product = mock(Product.class);
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.isAdmin()).thenReturn(false);
+      when(productRepository.findByIdAndBusinessId(productId, businessId)).thenReturn(Optional.of(product));
+      when(product.isActive()).thenReturn(false);
+
+      assertThatThrownBy(() -> productService.findById(productId))
+              .isInstanceOf(ResourceNotFoundException.class)
+              .hasMessage("Produto não encontrado");
+
+      verifyNoInteractions(mapper);
+   }
+
+   @Test
+   void findById_ProdutoNaoEncontrado_DeveLancarExcecao() {
+      UUID productId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(productRepository.findByIdAndBusinessId(productId, businessId)).thenReturn(Optional.empty());
+
+      assertThatThrownBy(() -> productService.findById(productId))
+              .isInstanceOf(ResourceNotFoundException.class)
+              .hasMessage("Produto não encontrado");
+
+      verifyNoInteractions(mapper);
+   }
+
 }
