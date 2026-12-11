@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Builder;
 
 @Builder
-public record EmployeeRequest(
+public record EmployeeCreateRequest(
         @NotBlank(message = "Nome completo é obrigatório")
         String name,
 

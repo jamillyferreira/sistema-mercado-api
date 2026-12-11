@@ -1,13 +1,9 @@
 package com.ferreiradev.sistemamercado.user;
 
-import com.ferreiradev.sistemamercado.common.exception.BusinessException;
+
 import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
-import com.ferreiradev.sistemamercado.config.security.JwtService;
-import com.ferreiradev.sistemamercado.user.dto.EmployeeRequest;
-import com.ferreiradev.sistemamercado.user.dto.UserFilterRequest;
-import com.ferreiradev.sistemamercado.user.dto.UserResponse;
-import com.ferreiradev.sistemamercado.user.dto.UserStatusResponse;
+import com.ferreiradev.sistemamercado.user.dto.*;
 import com.ferreiradev.sistemamercado.user.enums.Role;
 import com.ferreiradev.sistemamercado.user.exception.UsernameAlreadyExistsException;
 import com.ferreiradev.sistemamercado.user.mapper.UserMapper;
@@ -26,19 +22,19 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class UserService {
+@PreAuthorize("hasRole('ADMIN')")
+public class EmployeeService {
    private final UserRepository userRepository;
    private final PasswordEncoder passwordEncoder;
    private final CurrentUser currentUser;
-   private final JwtService jwtService;
    private final UserMapper mapper;
 
    @Transactional
-   @PreAuthorize("hasRole('ADMIN')")
-   public UserResponse createEmployee(EmployeeRequest request) {
-      log.info("Tentativa de criar funcionário: name={}", request.name());
+   public UserResponse createEmployee(EmployeeCreateRequest request) {
+      log.info("Tentativa de criar funcionário");
       UUID businessId = currentUser.getBusinessId();
-      if (userRepository.existsByUsernameIgnoreCase(request.username())) {
+      String username = request.username().trim();
+      if (userRepository.existsByUsernameIgnoreCase(username)) {
          log.warn("Username já existe no sistema");
          throw new UsernameAlreadyExistsException("Username já está em uso");
       }
@@ -59,7 +55,27 @@ public class UserService {
    }
 
    @Transactional
-   @PreAuthorize("hasRole('ADMIN')")
+   public UserResponse updateEmployee(UUID employeeId, EmployeeUpdateRequest request) {
+      log.info("Tentativa de atualizar funcionário: id={}", employeeId);
+      User employee = findEmployeeOrThrow(employeeId);
+
+      // verifica se username foi enviado e é diferente do atual
+      if (request.username() != null && !request.username().isBlank()) {
+         String username = request.username().trim();
+         if (!username.equalsIgnoreCase(employee.getUsername())
+                 && userRepository.existsByUsernameIgnoreCase(username)) {
+            log.warn("Username já existe no sistema");
+            throw new UsernameAlreadyExistsException("Username já está em uso");
+         }
+      }
+      // atualiza o funcionario
+      employee.updateEmployeeData(request.name(), request.username(), request.phone());
+
+      User updatedUser = userRepository.saveAndFlush(employee);
+      return mapper.toResponse(updatedUser);
+   }
+
+   @Transactional
    public UserStatusResponse deactivateEmployee(UUID userId) {
       log.info("Tentativa de desativar funcionário: id={}", userId);
       User employee = findEmployeeOrThrow(userId);
@@ -72,7 +88,6 @@ public class UserService {
    }
 
    @Transactional
-   @PreAuthorize("hasRole('ADMIN')")
    public UserStatusResponse activateEmployee(UUID userId) {
       log.info("Tentativa de ativar funcionário: id={}", userId);
       User employee = findEmployeeOrThrow(userId);
@@ -83,8 +98,7 @@ public class UserService {
    }
 
    @Transactional(readOnly = true)
-   @PreAuthorize("hasRole('ADMIN')")
-   public UserResponse findById(UUID userId) {
+   public UserResponse findByIdEmployee(UUID userId) {
       log.info("Busca funcionário por id={}", userId);
       User employee = findEmployeeOrThrow(userId);
 
@@ -93,9 +107,8 @@ public class UserService {
    }
 
    @Transactional(readOnly = true)
-   @PreAuthorize("hasRole('ADMIN')")
-   public Page<UserResponse> findAll(UserFilterRequest filterRequest, Pageable pageable) {
-      log.info("Consulta funcionários: filtros={}", filterRequest);
+   public Page<UserResponse> findAllEmployee(UserFilterRequest filterRequest, Pageable pageable) {
+      log.info("Consulta funcionários filtros");
 
       UUID businessId = currentUser.getBusinessId();
       Specification<User> spec = Specification
@@ -108,15 +121,19 @@ public class UserService {
       return userRepository.findAll(spec, pageable).map(mapper::toResponse);
    }
 
-   private User findEmployeeOrThrow(UUID userId) {
-      User user = userRepository.findByIdAndBusinessId(userId, currentUser.getBusinessId())
+   private User findUserOrThrow(UUID userId) {
+      return userRepository.findByIdAndBusinessId(userId, currentUser.getBusinessId())
               .orElseThrow(() -> {
                  log.warn("Usuário não encontrado com id={}", userId);
                  return new ResourceNotFoundException("Usuário não encontrado");
               });
+   }
+
+   private User findEmployeeOrThrow(UUID userId) {
+      User user = findUserOrThrow(userId);
       if (user.getRole() != Role.EMPLOYEE) {
          log.warn("Tentativa de alterar usuário que não é funcionário: id={}", userId);
-         throw new BusinessException("Usuário não é um funcionário");
+         throw new ResourceNotFoundException("Usuário não encontrado");
       }
       return user;
    }
