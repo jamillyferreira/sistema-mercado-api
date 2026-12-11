@@ -2,9 +2,7 @@ package com.ferreiradev.sistemamercado.user;
 
 import com.ferreiradev.sistemamercado.common.audit.BaseAudit;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
-import com.ferreiradev.sistemamercado.common.exception.InvalidEmailException;
 import com.ferreiradev.sistemamercado.user.enums.Role;
-import com.ferreiradev.sistemamercado.common.exception.InvalidUsernameException;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.*;
