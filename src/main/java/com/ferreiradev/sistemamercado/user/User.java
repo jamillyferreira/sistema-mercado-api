@@ -2,9 +2,7 @@ package com.ferreiradev.sistemamercado.user;
 
 import com.ferreiradev.sistemamercado.common.audit.BaseAudit;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
-import com.ferreiradev.sistemamercado.common.exception.InvalidEmailException;
 import com.ferreiradev.sistemamercado.user.enums.Role;
-import com.ferreiradev.sistemamercado.common.exception.InvalidUsernameException;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.*;
@@ -54,7 +52,7 @@ public class User extends BaseAudit {
    private Long version;
 
    // Construtor privado
-   private User() {
+   protected User() {
    }
 
    // Um factory para criar um admin
@@ -63,7 +61,7 @@ public class User extends BaseAudit {
       validatePasswordHash(passwordHash);
 
       User user = new User();
-      user.name = name;
+      user.name = validateName(name);
       user.email = validEmail;
       user.passwordHash = passwordHash; // sempre armazena HASH, nunca texto puro
       user.businessId = businessId;
@@ -72,19 +70,38 @@ public class User extends BaseAudit {
       return user;
    }
 
-   // TODO: criar factory do employee
    public static User createEmployee(String name, String username, String passwordHash, UUID businessId) {
       String validUsername = validateUsername(username);
       validatePasswordHash(passwordHash);
 
       User user = new User();
-      user.name = name;
+      user.name = validateName(name);
       user.username = validUsername;
       user.passwordHash = passwordHash;
       user.role = Role.EMPLOYEE;
       user.businessId = businessId;
       user.active = true;
       return user;
+   }
+
+   // Metodo de dominio que altera dados exclusivo do employee
+   public void updateEmployeeData(String newName, String newUsername, String newPhone) {
+      if (newName != null && !newName.isBlank()) this.name = newName.trim();
+      if (newUsername != null && !newUsername.isBlank()) this.username = validateUsername(newUsername);
+      if (newPhone != null) this.phone = newPhone.isBlank() ? null : validatePhone(newPhone);
+   }
+
+
+   // Metodo de dominio que altera dados exclusivo do admin
+   public void updateAdminData(String newName, String newUsername, String newEmail, String newPhone) {
+      if (newName != null && !newName.isBlank()) this.name = newName.trim();
+      if (newUsername != null) {  // null = não mexe
+         this.username = newUsername.isBlank() ? null : validateUsername(newUsername);
+      }
+      if (newEmail != null && !newEmail.isBlank()) this.email = validateEmail(newEmail);
+      if (newPhone != null) {
+         this.phone = newPhone.isBlank() ? null : validatePhone(newPhone);
+      }
    }
 
    public void deactivate() {
@@ -95,7 +112,14 @@ public class User extends BaseAudit {
       this.active = true;
    }
 
+   private static String validateName(String name) {
+      if (name == null || name.isBlank()) {
+         throw new BusinessException("Nome é obrigatório");
+      }
+      return name.trim();
+   }
 
+   // metodos de dominio de validacao
    private static String validateEmail(String email) {
       if (email == null || email.isBlank()) {
          throw new BusinessException("E-mail é obrigatório");
@@ -103,7 +127,7 @@ public class User extends BaseAudit {
 
       String normalizedEmail = email.trim().toLowerCase();
       if (!normalizedEmail.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")) {
-         throw new InvalidEmailException("E-mail inválido");
+         throw new BusinessException("E-mail inválido");
       }
       return normalizedEmail;
    }
@@ -112,16 +136,25 @@ public class User extends BaseAudit {
       if (username == null || username.isBlank()) {
          throw new BusinessException("Username é obrigatório");
       }
-      if (!username.matches("^[a-zA-Z0-9._-]{3,50}$")) {
-         throw new InvalidUsernameException("Username é inválido");
+      String normalized = username.trim();
+      if (!normalized.matches("^[a-zA-Z0-9._-]{3,50}$")) {
+         throw new BusinessException("Username é inválido");
       }
-      return username;
+      return normalized;
    }
 
    private static void validatePasswordHash(String passwordHash) {
       if (passwordHash == null || passwordHash.isBlank()) {
          throw new BusinessException("Senha é obrigatória");
       }
+   }
+
+   private static String validatePhone(String phone) {
+      String digits = phone.replaceAll("\\D", "");
+      if (!digits.matches("^[0-9]{10,11}$")) {
+         throw new BusinessException("Telefone inválido");
+      }
+      return digits;
    }
 
    @Override

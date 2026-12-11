@@ -1,6 +1,7 @@
 package com.ferreiradev.sistemamercado.auth.dto;
 
-import com.ferreiradev.sistemamercado.user.dto.response.UserResponse;
+
+import com.ferreiradev.sistemamercado.user.dto.UserResponse;
 
 public record AuthResponse(
         String accessToken,

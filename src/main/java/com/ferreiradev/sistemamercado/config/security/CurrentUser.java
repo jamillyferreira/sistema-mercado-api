@@ -13,7 +13,7 @@ import java.util.UUID;
 @Component
 public class CurrentUser {
 
-   public UUID getId() {
+   public UUID getUserId() {
       return UUID.fromString(getJwt().getSubject());
    }
 

@@ -5,12 +5,12 @@ import com.ferreiradev.sistemamercado.auth.dto.SignupRequest;
 import com.ferreiradev.sistemamercado.auth.dto.AuthResponse;
 import com.ferreiradev.sistemamercado.business.Business;
 import com.ferreiradev.sistemamercado.business.BusinessRepository;
-import com.ferreiradev.sistemamercado.common.exception.EmailAlreadyExistsException;
 import com.ferreiradev.sistemamercado.common.exception.InvalidCredentialsException;
+import com.ferreiradev.sistemamercado.common.exception.ResourceConflictException;
 import com.ferreiradev.sistemamercado.config.security.JwtService;
 import com.ferreiradev.sistemamercado.user.User;
 import com.ferreiradev.sistemamercado.user.UserRepository;
-import com.ferreiradev.sistemamercado.user.dto.response.UserResponse;
+import com.ferreiradev.sistemamercado.user.dto.UserResponse;
 import com.ferreiradev.sistemamercado.user.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +34,7 @@ public class AuthService {
       log.info("Tentativa de criar usuário admin");
       if (userRepository.existsByEmailIgnoreCase(request.email())) {
          log.warn("E-mail existente no sistema");
-         throw new EmailAlreadyExistsException("Endereço de e-mail já está em uso");
+         throw new ResourceConflictException("Endereço de e-mail já está em uso");
       }
 
       Business business = Business.create(request.businessType()); // O create do Business já valida
