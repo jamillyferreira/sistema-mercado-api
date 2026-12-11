@@ -9,13 +9,15 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/products")
+@PreAuthorize("hasRole('ADMIN')")
+@RequestMapping("/api/v1/products")
 public class ProductController {
    private final ProductService productService;
 
@@ -45,10 +47,18 @@ public class ProductController {
    }
 
    @GetMapping
+   @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
    public Page<ProductSummaryResponse> findAll(
            ProductFilterRequest filterRequest,
            @PageableDefault(size = 10, sort = "name") Pageable pageable) {
       return productService.findAll(filterRequest, pageable);
+   }
+
+   @GetMapping("/{id}")
+   @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
+   public ResponseEntity<ProductResponse> findById(@PathVariable UUID id) {
+      ProductResponse response = productService.findById(id);
+      return ResponseEntity.ok(response);
    }
 
 }

@@ -20,14 +20,15 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMIN')")
 public class ProductService {
    private final ProductRepository productRepository;
    private final CategoryRepository categoryRepository;
    private final CurrentUser currentUser;
    private final ProductMapper mapper;
 
+   // Somente admin cria produto
    @Transactional
-   @PreAuthorize("hasRole('ADMIN')") // Somente admin cria produto
    public ProductResponse create(ProductRequest request) {
       log.info("Tentativa de criar produto");
 
@@ -52,7 +53,6 @@ public class ProductService {
    }
 
    @Transactional
-   @PreAuthorize("hasRole('ADMIN')")
    public ProductResponse update(UUID productId, ProductUpdateRequest request) {
       log.info("Tentativa de atualizar produto");
       // verifica se produto existe
@@ -78,7 +78,6 @@ public class ProductService {
    }
 
    @Transactional
-   @PreAuthorize("hasRole('ADMIN')")
    public ProductStatusResponse deactivate(UUID productId) {
       log.info("Tentativa de desativar produto: id={}", productId);
       Product product = findProductOrThrow(productId);
@@ -90,7 +89,6 @@ public class ProductService {
    }
 
    @Transactional
-   @PreAuthorize("hasRole('ADMIN')")
    public ProductStatusResponse activate(UUID productId) {
       log.info("Tentativa de ativar produto: id={}", productId);
       Product product = findProductOrThrow(productId);
@@ -116,6 +114,16 @@ public class ProductService {
               .and(ProductSpecs.active(active));
 
       return productRepository.findAll(spec, pageable).map(mapper::toSummaryResponse);
+   }
+
+   @Transactional(readOnly = true)
+   @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
+   public ProductResponse findById(UUID productId) {
+      Product product = findProductOrThrow(productId);
+      if (!currentUser.isAdmin() && !product.isActive()) {
+         throw new ResourceNotFoundException("Produto não encontrado");
+      }
+      return mapper.toResponse(product);
    }
 
    private Category findCategoryOrThrow(UUID categoryId) {
