@@ -13,6 +13,8 @@ public record UserResponse(
         UUID id,
         String name,
         String username,
+        String email,
+        String phone,
         Role role,
         boolean active,
         Instant createdAt

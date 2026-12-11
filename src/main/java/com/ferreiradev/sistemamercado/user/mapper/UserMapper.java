@@ -11,4 +11,5 @@ public interface UserMapper {
    UserResponse toResponse(User user);
 
    UserStatusResponse toStatusResponse(User user);
+
 }

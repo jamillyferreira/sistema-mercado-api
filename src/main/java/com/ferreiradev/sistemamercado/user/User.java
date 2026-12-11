@@ -72,7 +72,6 @@ public class User extends BaseAudit {
       return user;
    }
 
-   // TODO: criar factory do employee
    public static User createEmployee(String name, String username, String passwordHash, UUID businessId) {
       String validUsername = validateUsername(username);
       validatePasswordHash(passwordHash);
@@ -87,6 +86,26 @@ public class User extends BaseAudit {
       return user;
    }
 
+   // Metodo de dominio que altera dados exclusivo do employee
+   public void updateEmployeeData(String newName, String newUsername, String newPhone) {
+      if (newName != null && !newName.isBlank()) this.name = newName.trim();
+      if (newUsername != null && !newUsername.isBlank()) this.username = validateUsername(newUsername);
+      if (newPhone != null) this.phone = newPhone.isBlank() ? null : validatePhone(newPhone);
+   }
+
+
+   // Metodo de dominio que altera dados exclusivo do admin
+   public void updateAdminData(String newName, String newUsername, String newEmail, String newPhone) {
+      if (newName != null && !newName.isBlank()) this.name = newName.trim();
+      if (newUsername != null) {  // null = não mexe
+         this.username = newUsername.isBlank() ? null : validateUsername(newUsername);
+      }
+      if (newEmail != null && !newEmail.isBlank()) this.email = validateEmail(newEmail);
+      if (newPhone != null) {
+         this.phone = newPhone.isBlank() ? null : validatePhone(newPhone);
+      }
+   }
+
    public void deactivate() {
       this.active = false;
    }
@@ -96,6 +115,7 @@ public class User extends BaseAudit {
    }
 
 
+   // metodos de dominio de validacao
    private static String validateEmail(String email) {
       if (email == null || email.isBlank()) {
          throw new BusinessException("E-mail é obrigatório");
@@ -112,16 +132,25 @@ public class User extends BaseAudit {
       if (username == null || username.isBlank()) {
          throw new BusinessException("Username é obrigatório");
       }
-      if (!username.matches("^[a-zA-Z0-9._-]{3,50}$")) {
+      String normalized = username.trim();
+      if (!normalized.matches("^[a-zA-Z0-9._-]{3,50}$")) {
          throw new InvalidUsernameException("Username é inválido");
       }
-      return username;
+      return normalized;
    }
 
    private static void validatePasswordHash(String passwordHash) {
       if (passwordHash == null || passwordHash.isBlank()) {
          throw new BusinessException("Senha é obrigatória");
       }
+   }
+
+   private static String validatePhone(String phone) {
+      String digits = phone.replaceAll("\\D", "");
+      if (!digits.matches("^[0-9]{10,11}$")) {
+         throw new BusinessException("Telefone inválido");
+      }
+      return digits;
    }
 
    @Override
