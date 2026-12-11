@@ -1,6 +1,7 @@
 package com.ferreiradev.sistemamercado.business;
 
 import com.ferreiradev.sistemamercado.common.audit.BaseAudit;
+import com.ferreiradev.sistemamercado.common.exception.BusinessException;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
@@ -52,21 +53,59 @@ public class Business extends BaseAudit {
       return newBusiness;
    }
 
-   public void updateFullField(String name, String businessType, String city, String state,
-                               String address, String phone, String cnpj) {
-      this.name = name;
-      this.businessType = businessType;
-      this.city = city;
-      this.state = state;
-      this.address = address;
-      this.phone = phone;
-      this.cnpj = cnpj;
+   public void updatePartialData(String name, String businessType, String city, String state, String address,
+                                 String phone, String cnpj) {
+
+      if (name != null && !name.isBlank()) this.name = name.trim();
+
+      if (businessType != null && !businessType.isBlank()) {
+         this.businessType = businessType.trim();
+      }
+      if (city != null) {
+         this.city = city.isBlank() ? null : city.trim();
+      }
+      if (state != null) {
+         this.state = state.isBlank() ? null : validateState(state);
+      }
+      if (address != null) {
+         this.address = address.isBlank() ? null : address.trim();
+      }
+      if (phone != null) {
+         this.phone = phone.isBlank() ? null : validatePhone(phone);
+      }
+      if (cnpj != null) {
+         this.cnpj = cnpj.isBlank() ? null : validateCnpj(cnpj);
+      }
    }
 
    private static void validateBusinessType(String businessType) {
       if (businessType == null || businessType.isBlank()) {
-         throw new IllegalArgumentException("Tipo de negócio é obrigatório");
+         throw new BusinessException("Tipo de negócio é obrigatório");
       }
+   }
+
+   private static String validatePhone(String phone) {
+      String digits = phone.replaceAll("\\D", "");
+      if (!digits.matches("^[0-9]{10,11}$")) {
+         throw new BusinessException("Telefone inválido");
+      }
+      return digits;
+   }
+
+   private static String validateCnpj(String cnpj) {
+      String digits = cnpj.replaceAll("\\D", "");
+      if (!digits.matches("^[0-9]{14}$")) {
+         throw new BusinessException("CNPJ inválido");
+      }
+      return digits;
+   }
+
+   private static String validateState(String state) {
+      String normalized = state.trim().toUpperCase();
+      if (!normalized.matches("^[A-Z]{2}$")) {
+         throw new BusinessException("Estado inválido");
+      }
+      return normalized;
    }
 
    @Override
