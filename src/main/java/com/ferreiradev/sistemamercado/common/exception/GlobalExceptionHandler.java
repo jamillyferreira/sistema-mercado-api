@@ -1,6 +1,5 @@
 package com.ferreiradev.sistemamercado.common.exception;
 
-import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.validation.FieldError;
@@ -76,5 +75,16 @@ public class GlobalExceptionHandler {
       return problemDetail;
    }
 
+   @ExceptionHandler(InvalidCredentialsException.class)
+   public ProblemDetail handleInvalidCredentialsException(InvalidCredentialsException ex) {
+      ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+              HttpStatus.UNAUTHORIZED,
+              ex.getMessage()
+      );
+      problemDetail.setTitle("Falha na autenticação");
+      problemDetail.setType(URI.create("urn:problem-type:invalid-credentials"));
+      problemDetail.setProperty("timestamp", Instant.now());
+      return problemDetail;
+   }
 
 }

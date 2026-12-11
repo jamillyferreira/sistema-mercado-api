@@ -5,8 +5,8 @@ import com.ferreiradev.sistemamercado.auth.dto.SignupRequest;
 import com.ferreiradev.sistemamercado.auth.dto.AuthResponse;
 import com.ferreiradev.sistemamercado.business.Business;
 import com.ferreiradev.sistemamercado.business.BusinessRepository;
-import com.ferreiradev.sistemamercado.common.exception.EmailAlreadyExistsException;
 import com.ferreiradev.sistemamercado.common.exception.InvalidCredentialsException;
+import com.ferreiradev.sistemamercado.common.exception.ResourceConflictException;
 import com.ferreiradev.sistemamercado.config.security.JwtService;
 import com.ferreiradev.sistemamercado.user.User;
 import com.ferreiradev.sistemamercado.user.UserRepository;
@@ -100,7 +100,7 @@ class AuthServiceTest {
       when(userRepository.existsByEmailIgnoreCase(request.email())).thenReturn(true);
 
       assertThatThrownBy(() -> authService.signup(request))
-              .isInstanceOf(EmailAlreadyExistsException.class)
+              .isInstanceOf(ResourceConflictException.class)
               .hasMessage("Endereço de e-mail já está em uso");
 
       verifyNoInteractions(businessRepository, userMapper, passwordEncoder, jwtService);

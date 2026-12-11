@@ -4,7 +4,7 @@ import com.ferreiradev.sistemamercado.business.BusinessService;
 import com.ferreiradev.sistemamercado.business.dto.BusinessResponse;
 import com.ferreiradev.sistemamercado.business.dto.BusinessUpdateRequest;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
-import com.ferreiradev.sistemamercado.common.exception.EmailAlreadyExistsException;
+import com.ferreiradev.sistemamercado.common.exception.ResourceConflictException;
 import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
 import com.ferreiradev.sistemamercado.user.dto.AdminProfileResponse;
@@ -164,7 +164,7 @@ class AdminServiceTest {
       when(userRepository.existsByUsernameIgnoreCase("outro.admin")).thenReturn(true);
 
       assertThatThrownBy(() -> adminService.updateProfile(request))
-              .isInstanceOf(BusinessException.class)
+              .isInstanceOf(ResourceConflictException.class)
               .hasMessage("Username já está em uso");
 
       verify(userRepository, never()).existsByEmailIgnoreCase(any());
@@ -190,7 +190,7 @@ class AdminServiceTest {
       when(userRepository.existsByEmailIgnoreCase("outro@example.com")).thenReturn(true);
 
       assertThatThrownBy(() -> adminService.updateProfile(request))
-              .isInstanceOf(EmailAlreadyExistsException.class)
+              .isInstanceOf(ResourceConflictException.class)
               .hasMessage("E-mail já está em uso");
 
       verify(user, never()).updateAdminData(any(), any(), any(), any());
