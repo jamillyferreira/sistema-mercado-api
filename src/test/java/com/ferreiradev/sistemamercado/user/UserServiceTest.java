@@ -1,6 +1,8 @@
 package com.ferreiradev.sistemamercado.user;
 
+
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
+import com.ferreiradev.sistemamercado.common.exception.ResourceConflictException;
 import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
 import com.ferreiradev.sistemamercado.user.dto.EmployeeCreateRequest;
@@ -8,7 +10,6 @@ import com.ferreiradev.sistemamercado.user.dto.UserFilterRequest;
 import com.ferreiradev.sistemamercado.user.dto.UserResponse;
 import com.ferreiradev.sistemamercado.user.dto.UserStatusResponse;
 import com.ferreiradev.sistemamercado.user.enums.Role;
-import com.ferreiradev.sistemamercado.user.exception.UsernameAlreadyExistsException;
 import com.ferreiradev.sistemamercado.user.mapper.UserMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -102,7 +103,7 @@ class UserServiceTest {
       when(currentUser.getBusinessId()).thenReturn(businessId);
       when(userRepository.existsByUsernameIgnoreCase(request.username())).thenReturn(true);
 
-      assertThrows(UsernameAlreadyExistsException.class, () -> employeeService.createEmployee(request));
+      assertThrows(ResourceConflictException.class, () -> employeeService.createEmployee(request));
       verifyNoInteractions(mapper, passwordEncoder);
       verify(userRepository, never()).save(any(User.class));
 
