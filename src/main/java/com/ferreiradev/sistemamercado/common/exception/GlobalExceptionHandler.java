@@ -2,10 +2,12 @@ package com.ferreiradev.sistemamercado.common.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
 
 import java.net.URI;
 import java.time.Instant;
@@ -83,6 +85,18 @@ public class GlobalExceptionHandler {
       );
       problemDetail.setTitle("Falha na autenticação");
       problemDetail.setType(URI.create("urn:problem-type:invalid-credentials"));
+      problemDetail.setProperty("timestamp", Instant.now());
+      return problemDetail;
+   }
+
+   @ExceptionHandler(AccessDeniedException.class)
+   public ProblemDetail handleAccessDeniedException(AccessDeniedException ex) {
+      ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+              HttpStatus.FORBIDDEN,
+              "Você não tem permissão para realizar esta ação"
+      );
+      problemDetail.setTitle("Acesso negado");
+      problemDetail.setType(URI.create("urn:problem-type:access-denied"));
       problemDetail.setProperty("timestamp", Instant.now());
       return problemDetail;
    }
