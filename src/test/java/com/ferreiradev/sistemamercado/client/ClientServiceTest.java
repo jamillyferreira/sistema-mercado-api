@@ -328,4 +328,39 @@ class ClientServiceTest {
 
       verify(clientRepository, never()).saveAndFlush(any());
    }
+
+   @Test
+   void findClientById_UserDeveBuscarClienteComSucesso() {
+      UUID userId = UUID.randomUUID();
+      UUID clientId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+
+      Client client = mock(Client.class);
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.of(client));
+
+      var response = ClientDetailResponse.builder().id(clientId.toString()).build();
+
+      when(mapper.toDetailResponse(client, null, null)).thenReturn(response);
+
+      var result = clientService.findClientById(clientId);
+      assertThat(result).isEqualTo(response);
+      verify(clientRepository).findByIdAndBusinessId(clientId, businessId);
+   }
+
+   @Test
+   void findClientById_DeveLancarExcecaoQuandoClienteNaoEncontrado() {
+      UUID clientId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.empty());
+
+      assertThatThrownBy(() -> clientService.findClientById(clientId))
+              .isInstanceOf(ResourceNotFoundException.class)
+              .hasMessage("Cliente não encontrado");
+
+      verifyNoInteractions(mapper, userRepository);
+   }
 }
