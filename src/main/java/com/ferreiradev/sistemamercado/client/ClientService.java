@@ -4,9 +4,7 @@ import com.ferreiradev.sistemamercado.client.dto.*;
 import com.ferreiradev.sistemamercado.client.mapper.ClientMapper;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
 import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
-import com.ferreiradev.sistemamercado.common.exception.UnauthorizedException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
-import com.ferreiradev.sistemamercado.user.User;
 import com.ferreiradev.sistemamercado.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -128,7 +126,6 @@ public class ClientService {
                  return new ResourceNotFoundException("Cliente não encontrado");
               });
    }
-
 
    // todo: implementar metodo de alterar limite de fiado do cliente, apenas admin pode alterar
    // todo: implementar metodo de buscar cliente por id
