@@ -107,6 +107,17 @@ public class ClientService {
       return clientMapper.toStatusResponse(updatedClient);
    }
 
+   @Transactional(readOnly = true)
+   public ClientDetailResponse findClientById(UUID clientId) {
+      log.info("Tentativa de consultar cliente por id: {}", clientId);
+      Client client = findClientOrThrow(clientId);
+      ClientDetailResponse.AuditUser creator = findAuditUserById(client.getCreatedBy());
+      ClientDetailResponse.AuditUser updater = findAuditUserById(client.getUpdatedBy());
+
+      log.info("Cliente consultado com sucesso: {}", client.getId());
+      return clientMapper.toDetailResponse(client, creator, updater);
+   }
+
    private ClientDetailResponse.AuditUser findAuditUserById(UUID userId) {
       if (userId == null) return null;
       if (userId.equals(currentUser.getUserId())) {
@@ -128,6 +139,5 @@ public class ClientService {
    }
 
    // todo: implementar metodo de alterar limite de fiado do cliente, apenas admin pode alterar
-   // todo: implementar metodo de buscar cliente por id
    // todo: implementar metodo de buscar clientes por filtros (nome, email, telefone, documento, ativo/inativo)
 }

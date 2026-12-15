@@ -46,4 +46,12 @@ public class ClientController {
       return ResponseEntity.status(HttpStatus.OK).body(response);
    }
 
+   @GetMapping("/{id}")
+   @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
+   public ResponseEntity<ClientDetailResponse> findById(@PathVariable UUID id) {
+      ClientDetailResponse response = clientService.findClientById(id);
+      return ResponseEntity.status(HttpStatus.OK).body(response);
+   }
+
+
 }
