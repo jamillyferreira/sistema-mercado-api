@@ -2,11 +2,12 @@ package com.ferreiradev.sistemamercado.client;
 
 import com.ferreiradev.sistemamercado.client.dto.ClientCreateRequest;
 import com.ferreiradev.sistemamercado.client.dto.ClientDetailResponse;
+import com.ferreiradev.sistemamercado.client.dto.ClientStatusResponse;
 import com.ferreiradev.sistemamercado.client.dto.ClientUpdateRequest;
 import com.ferreiradev.sistemamercado.client.mapper.ClientMapper;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
+import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
-import com.ferreiradev.sistemamercado.user.User;
 import com.ferreiradev.sistemamercado.user.UserRepository;
 import com.ferreiradev.sistemamercado.user.enums.Role;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -26,6 +28,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -229,5 +232,100 @@ class ClientServiceTest {
               request.note()
       );
       verifyNoInteractions(userRepository);
+   }
+
+   @Test
+   void deactivate_AdminDeveDesativarClienteComSucesso() {
+      UUID clientId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+      Client client = mock(Client.class);
+      ClientStatusResponse response = ClientStatusResponse.builder().id(clientId).build();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.isAdmin()).thenReturn(true);
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.of(client));
+      when(clientRepository.saveAndFlush(client)).thenReturn(client);
+      when(mapper.toStatusResponse(client)).thenReturn(response);
+
+      ClientStatusResponse result = clientService.deactivate(clientId);
+      assertEquals(response, result);
+      verify(client).deactivate();
+      verify(clientRepository).saveAndFlush(client);
+      verifyNoInteractions(userRepository);
+
+   }
+
+   @Test
+   void deactivate_DeveLancarExcecaoQuandoClienteNaoEncontrado() {
+      UUID clientId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.isAdmin()).thenReturn(true);
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.empty());
+
+      assertThatThrownBy(() -> clientService.deactivate(clientId))
+              .isInstanceOf(ResourceNotFoundException.class)
+              .hasMessage("Cliente não encontrado");
+
+      verify(clientRepository, never()).saveAndFlush(any());
+      verifyNoInteractions(userRepository, mapper);
+   }
+
+   @Test
+   void deactivate_EmployeeNaoPodeDesativarCliente() {
+      when(currentUser.isAdmin()).thenReturn(false);
+
+      assertThatThrownBy(() -> clientService.deactivate(UUID.randomUUID()))
+              .isInstanceOf(AccessDeniedException.class);
+
+      verify(clientRepository, never()).saveAndFlush(any());
+   }
+
+   @Test
+   void activate_AdminDeveAtivarClienteComSucesso() {
+      UUID clientId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+      Client client = mock(Client.class);
+      ClientStatusResponse response = ClientStatusResponse.builder().id(clientId).build();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.isAdmin()).thenReturn(true);
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.of(client));
+      when(clientRepository.saveAndFlush(client)).thenReturn(client);
+      when(mapper.toStatusResponse(client)).thenReturn(response);
+
+      ClientStatusResponse result = clientService.activate(clientId);
+      assertEquals(response, result);
+      verify(client).activate();
+      verify(clientRepository).saveAndFlush(client);
+      verifyNoInteractions(userRepository);
+   }
+
+   @Test
+   void activate_DeveLancarExcecaoQuandoClienteNaoEncontrado() {
+      UUID clientId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.isAdmin()).thenReturn(true);
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.empty());
+
+      assertThatThrownBy(() -> clientService.activate(clientId))
+              .isInstanceOf(ResourceNotFoundException.class)
+              .hasMessage("Cliente não encontrado");
+
+      verify(clientRepository, never()).saveAndFlush(any());
+      verifyNoInteractions(userRepository, mapper);
+   }
+
+   @Test
+   void activate_EmployeeNaoPodeAtivarCliente() {
+      when(currentUser.isAdmin()).thenReturn(false);
+
+      assertThatThrownBy(() -> clientService.activate(UUID.randomUUID()))
+              .isInstanceOf(AccessDeniedException.class);
+
+      verify(clientRepository, never()).saveAndFlush(any());
    }
 }
