@@ -1,18 +1,15 @@
 package com.ferreiradev.sistemamercado.client;
 
 
-import com.ferreiradev.sistemamercado.client.dto.ClientCreateRequest;
-import com.ferreiradev.sistemamercado.client.dto.ClientDetailResponse;
-import com.ferreiradev.sistemamercado.client.dto.ClientResponse;
+import com.ferreiradev.sistemamercado.client.dto.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
@@ -26,4 +23,27 @@ public class ClientController {
       ClientDetailResponse response = clientService.create(request);
       return ResponseEntity.status(HttpStatus.CREATED).body(response);
    }
+
+   @PatchMapping("/{id}")
+   @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
+   public ResponseEntity<ClientDetailResponse> update(@PathVariable UUID id,
+                                                      @RequestBody @Valid ClientUpdateRequest request) {
+      ClientDetailResponse response = clientService.update(id, request);
+      return ResponseEntity.status(HttpStatus.OK).body(response);
+   }
+
+   @PatchMapping("/{id}/deactivate")
+   @PreAuthorize("hasRole('ADMIN')")
+   public ResponseEntity<ClientStatusResponse> deactivate(@PathVariable UUID id) {
+      ClientStatusResponse response = clientService.deactivate(id);
+      return ResponseEntity.status(HttpStatus.OK).body(response);
+   }
+
+   @PatchMapping("/{id}/activate")
+   @PreAuthorize("hasRole('ADMIN')")
+   public ResponseEntity<ClientStatusResponse> activate(@PathVariable UUID id) {
+      ClientStatusResponse response = clientService.activate(id);
+      return ResponseEntity.status(HttpStatus.OK).body(response);
+   }
+
 }

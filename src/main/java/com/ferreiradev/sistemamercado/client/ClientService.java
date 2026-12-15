@@ -1,16 +1,16 @@
 package com.ferreiradev.sistemamercado.client;
 
-import com.ferreiradev.sistemamercado.client.dto.ClientCreateRequest;
-import com.ferreiradev.sistemamercado.client.dto.ClientDetailResponse;
-import com.ferreiradev.sistemamercado.client.dto.ClientResponse;
-import com.ferreiradev.sistemamercado.client.dto.ClientUpdateRequest;
+import com.ferreiradev.sistemamercado.client.dto.*;
 import com.ferreiradev.sistemamercado.client.mapper.ClientMapper;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
+import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
+import com.ferreiradev.sistemamercado.common.exception.UnauthorizedException;
 import com.ferreiradev.sistemamercado.config.security.CurrentUser;
 import com.ferreiradev.sistemamercado.user.User;
 import com.ferreiradev.sistemamercado.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,6 +79,36 @@ public class ClientService {
       return clientMapper.toDetailResponse(updatedClient, creator, updater);
    }
 
+   @Transactional
+   public ClientStatusResponse deactivate(UUID clientId) {
+      log.info("Tentativa de desativar cliente");
+      if (!currentUser.isAdmin()) {
+         log.warn("Usuario sem permissao para desativar cliente");
+         throw new AccessDeniedException("Usuario sem permissao para desativar cliente");
+      }
+      Client client = findClientOrThrow(clientId);
+      client.deactivate();
+      Client updatedClient = clientRepository.saveAndFlush(client);
+      log.info("Cliente desativado: id={}, active={},", updatedClient.getId(), updatedClient.isActive());
+      return clientMapper.toStatusResponse(updatedClient);
+   }
+
+   @Transactional
+   public ClientStatusResponse activate(UUID clientId) {
+      log.info("Tentativa de ativar cliente");
+      if (!currentUser.isAdmin()) {
+         log.warn("Usuario sem permissao para ativar cliente");
+         throw new AccessDeniedException("Usuario sem permissao para ativar cliente");
+      }
+
+      Client client = findClientOrThrow(clientId);
+
+      client.activate();
+      Client updatedClient = clientRepository.saveAndFlush(client);
+      log.info("Cliente ativado: id={}, active={},", updatedClient.getId(), updatedClient.isActive());
+      return clientMapper.toStatusResponse(updatedClient);
+   }
+
    private ClientDetailResponse.AuditUser findAuditUserById(UUID userId) {
       if (userId == null) return null;
       if (userId.equals(currentUser.getUserId())) {
@@ -91,9 +121,16 @@ public class ClientService {
               .orElse(null);
    }
 
-   // todo: implementar metodo de desativar cliente, nunca deletar
+   private Client findClientOrThrow(UUID clientId) {
+      return clientRepository.findByIdAndBusinessId(clientId, currentUser.getBusinessId())
+              .orElseThrow(() -> {
+                 log.warn("Cliente não encontrado com id={}", clientId);
+                 return new ResourceNotFoundException("Cliente não encontrado");
+              });
+   }
+
+
    // todo: implementar metodo de alterar limite de fiado do cliente, apenas admin pode alterar
-   // todo: implementar metodo de ativar cliente
    // todo: implementar metodo de buscar cliente por id
    // todo: implementar metodo de buscar clientes por filtros (nome, email, telefone, documento, ativo/inativo)
 }
