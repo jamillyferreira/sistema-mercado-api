@@ -200,7 +200,7 @@ class ClientServiceTest {
       // user logado
       when(currentUser.getBusinessId()).thenReturn(businessId);
       when(currentUser.getUserId()).thenReturn(userId);
-      when(currentUser.getRole()).thenReturn(Role.ADMIN);
+      when(currentUser.getRole()).thenReturn(role);
 
       Client client = mock(Client.class);
       when(client.getCreatedBy()).thenReturn(userId);
@@ -215,7 +215,7 @@ class ClientServiceTest {
               .phone("9876543210")
               .build();
 
-      var auditUser = new ClientDetailResponse.AuditUser(userId.toString(), Role.ADMIN.name());
+      var auditUser = new ClientDetailResponse.AuditUser(userId.toString(), role.name());
       var response = ClientDetailResponse.builder().id(clientId.toString()).build();
       when(mapper.toDetailResponse(client, auditUser, auditUser)).thenReturn(response);
 
@@ -232,6 +232,62 @@ class ClientServiceTest {
               request.note()
       );
       verifyNoInteractions(userRepository);
+   }
+
+   @ParameterizedTest
+   @EnumSource(Role.class)
+   void update_DeveValidarDocumentoUnicoQuandoInformado(Role role) {
+      UUID userId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+      UUID clientId = UUID.randomUUID();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.getUserId()).thenReturn(userId);
+      when(currentUser.getRole()).thenReturn(role);
+
+      Client client = mock(Client.class);
+      when(client.getCreatedBy()).thenReturn(userId);
+      when(client.getUpdatedBy()).thenReturn(userId);
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.of(client));
+      when(clientRepository.saveAndFlush(client)).thenReturn(client);
+
+      when(clientRepository.existsByDocumentAndBusinessIdAndIdNot("12345678901", businessId, clientId)).thenReturn(false);
+      var request = ClientUpdateRequest.builder()
+              .name("New Name")
+              .phone("9876543210")
+              .document("12345678901")
+              .build();
+
+      var auditUser = new ClientDetailResponse.AuditUser(userId.toString(), role.name());
+      var response = ClientDetailResponse.builder().id(clientId.toString()).build();
+      when(mapper.toDetailResponse(client, auditUser, auditUser)).thenReturn(response);
+
+      clientService.update(clientId, request);
+      verify(clientRepository).existsByDocumentAndBusinessIdAndIdNot("12345678901", businessId, clientId);
+   }
+
+   @Test
+   void update_DeveLancarExcecaoQuandoDocumentoJaCadastrado() {
+      UUID businessId = UUID.randomUUID();
+      UUID clientId = UUID.randomUUID();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+
+      Client client = mock(Client.class);
+      when(clientRepository.existsByDocumentAndBusinessIdAndIdNot("12345678901", businessId, clientId)).thenReturn(true);
+
+      var request = ClientUpdateRequest.builder()
+              .name("New Name")
+              .phone("9876543210")
+              .document("12345678901")
+              .build();
+
+      assertThatThrownBy(() -> clientService.update(clientId, request))
+              .isInstanceOf(BusinessException.class)
+              .hasMessage("Documento já cadastrado no sistema");
+
+      verify(client, never()).updatePartialData(any(), any(), any(), any(), any(), any(), any());
+      verify(clientRepository, never()).saveAndFlush(any());
    }
 
    @Test
