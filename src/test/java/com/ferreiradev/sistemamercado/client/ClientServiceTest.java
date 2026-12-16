@@ -1,9 +1,6 @@
 package com.ferreiradev.sistemamercado.client;
 
-import com.ferreiradev.sistemamercado.client.dto.ClientCreateRequest;
-import com.ferreiradev.sistemamercado.client.dto.ClientDetailResponse;
-import com.ferreiradev.sistemamercado.client.dto.ClientStatusResponse;
-import com.ferreiradev.sistemamercado.client.dto.ClientUpdateRequest;
+import com.ferreiradev.sistemamercado.client.dto.*;
 import com.ferreiradev.sistemamercado.client.mapper.ClientMapper;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
 import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
@@ -19,10 +16,16 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -417,6 +420,32 @@ class ClientServiceTest {
               .hasMessage("Cliente não encontrado");
 
       verifyNoInteractions(mapper, userRepository);
+   }
+
+   @Test
+   void findAllClients_DeveRetornarPaginaMapeada() {
+      UUID businessId = UUID.randomUUID();
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.isAdmin()).thenReturn(false);
+
+      Client client = mock(Client.class);
+      var request = new ClientFilterRequest("João", "99999", true);
+      var summaryResponse = ClientSummaryResponse.builder().id(UUID.randomUUID()).build();
+
+      Pageable pageable = PageRequest.of(0, 10);
+      Page<Client> page = new PageImpl<>(List.of(client), pageable, 1);
+
+      when(clientRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
+      when(mapper.toSummaryResponse(client)).thenReturn(summaryResponse);
+
+      Page<ClientSummaryResponse> result = clientService.findAllClients(request, pageable);
+      assertThat(result.getContent()).containsExactly(summaryResponse);
+      assertThat(result.getTotalElements()).isEqualTo(1);
+      assertThat(result.getNumber()).isEqualTo(0);
+      assertThat(result.getSize()).isEqualTo(10);
+
+      verify(clientRepository).findAll(any(Specification.class), eq(pageable));
+      verify(mapper).toSummaryResponse(client);
    }
 
 }
