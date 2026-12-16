@@ -387,7 +387,6 @@ class ClientServiceTest {
 
    @Test
    void findClientById_UserDeveBuscarClienteComSucesso() {
-      UUID userId = UUID.randomUUID();
       UUID clientId = UUID.randomUUID();
       UUID businessId = UUID.randomUUID();
 
@@ -419,4 +418,5 @@ class ClientServiceTest {
 
       verifyNoInteractions(mapper, userRepository);
    }
+
 }
