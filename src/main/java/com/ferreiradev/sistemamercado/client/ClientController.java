@@ -4,6 +4,9 @@ package com.ferreiradev.sistemamercado.client;
 import com.ferreiradev.sistemamercado.client.dto.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -51,6 +54,15 @@ public class ClientController {
    public ResponseEntity<ClientDetailResponse> findById(@PathVariable UUID id) {
       ClientDetailResponse response = clientService.findClientById(id);
       return ResponseEntity.status(HttpStatus.OK).body(response);
+   }
+
+   @GetMapping()
+   @PreAuthorize("hasAnyRole('ADMIN', 'EMPLOYEE')")
+   public Page<ClientSummaryResponse> findAll(
+           ClientFilterRequest filterRequest,
+           @PageableDefault(size = 10, sort = "name") Pageable pageable) {
+      return clientService.findAllClients(filterRequest, pageable);
+
    }
 
 
