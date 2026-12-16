@@ -8,6 +8,9 @@ import com.ferreiradev.sistemamercado.config.security.CurrentUser;
 import com.ferreiradev.sistemamercado.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -50,13 +53,12 @@ public class ClientService {
    }
 
    @Transactional
-   public ClientDetailResponse update(UUID id, ClientUpdateRequest request) {
+   public ClientDetailResponse update(UUID clientId, ClientUpdateRequest request) {
       log.info("Tentativa de atualizar cliente");
-      Client client = clientRepository.findByIdAndBusinessId(id, currentUser.getBusinessId())
-              .orElseThrow(() -> {
-                 log.warn("Cliente nao encontrado com id: {}", id);
-                 return new BusinessException("Cliente não encontrado");
-              });
+
+      String normalizedDocument = normalizeDocument(request.document());
+      validateDocumentUnique(clientId, normalizedDocument);
+      Client client = findClientOrThrow(clientId);
 
       client.updatePartialData(
               request.name(),
@@ -64,9 +66,10 @@ public class ClientService {
               request.email(),
               request.address(),
               request.cep(),
-              request.document(),
+              normalizedDocument,
               request.note()
       );
+
       Client updatedClient = clientRepository.saveAndFlush(client);
 
       // retorna quem criou e quem atualizou
@@ -107,6 +110,51 @@ public class ClientService {
       return clientMapper.toStatusResponse(updatedClient);
    }
 
+   @Transactional(readOnly = true)
+   public ClientDetailResponse findClientById(UUID clientId) {
+      log.info("Tentativa de consultar cliente por id: {}", clientId);
+      Client client = findClientOrThrow(clientId);
+      ClientDetailResponse.AuditUser creator = findAuditUserById(client.getCreatedBy());
+      ClientDetailResponse.AuditUser updater = findAuditUserById(client.getUpdatedBy());
+
+      log.info("Cliente consultado com sucesso: {}", client.getId());
+      return clientMapper.toDetailResponse(client, creator, updater);
+   }
+
+   @Transactional(readOnly = true)
+   public Page<ClientSummaryResponse> findAllClients(ClientFilterRequest request, Pageable pageable) {
+      log.info("Consulta de clientes com filtros opcionais");
+
+      UUID businessId = currentUser.getBusinessId();
+      Boolean active = currentUser.isAdmin() ? request.active() : Boolean.TRUE; // employee so busca por ativo
+
+      Specification<Client> spec = Specification
+              .where(ClientSpecs.businessId(businessId))
+              .and(ClientSpecs.nameContains(request.name()))
+              .and(ClientSpecs.phoneContains(request.phone()))
+              .and(ClientSpecs.active(active)
+              );
+
+      Page<Client> page = clientRepository.findAll(spec, pageable);
+      return page.map(clientMapper::toSummaryResponse);
+   }
+
+   private String normalizeDocument(String document) {
+      if (document == null || document.isBlank()) {
+         return null;
+      }
+      return Client.validateDocument(document); // valida formato e limpa máscara
+   }
+
+   private void validateDocumentUnique(UUID clientId, String normalizedDocument) {
+      if (normalizedDocument == null) return;
+      UUID businessId = currentUser.getBusinessId();
+      if (clientRepository.existsByDocumentAndBusinessIdAndIdNot(normalizedDocument, businessId, clientId)) {
+         log.warn("Documento ja cadastrado no sistema");
+         throw new BusinessException("Documento já cadastrado no sistema");
+      }
+   }
+
    private ClientDetailResponse.AuditUser findAuditUserById(UUID userId) {
       if (userId == null) return null;
       if (userId.equals(currentUser.getUserId())) {
@@ -128,6 +176,4 @@ public class ClientService {
    }
 
    // todo: implementar metodo de alterar limite de fiado do cliente, apenas admin pode alterar
-   // todo: implementar metodo de buscar cliente por id
-   // todo: implementar metodo de buscar clientes por filtros (nome, email, telefone, documento, ativo/inativo)
 }

@@ -1,9 +1,6 @@
 package com.ferreiradev.sistemamercado.client;
 
-import com.ferreiradev.sistemamercado.client.dto.ClientCreateRequest;
-import com.ferreiradev.sistemamercado.client.dto.ClientDetailResponse;
-import com.ferreiradev.sistemamercado.client.dto.ClientStatusResponse;
-import com.ferreiradev.sistemamercado.client.dto.ClientUpdateRequest;
+import com.ferreiradev.sistemamercado.client.dto.*;
 import com.ferreiradev.sistemamercado.client.mapper.ClientMapper;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
 import com.ferreiradev.sistemamercado.common.exception.ResourceNotFoundException;
@@ -19,10 +16,16 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -200,7 +203,7 @@ class ClientServiceTest {
       // user logado
       when(currentUser.getBusinessId()).thenReturn(businessId);
       when(currentUser.getUserId()).thenReturn(userId);
-      when(currentUser.getRole()).thenReturn(Role.ADMIN);
+      when(currentUser.getRole()).thenReturn(role);
 
       Client client = mock(Client.class);
       when(client.getCreatedBy()).thenReturn(userId);
@@ -215,7 +218,7 @@ class ClientServiceTest {
               .phone("9876543210")
               .build();
 
-      var auditUser = new ClientDetailResponse.AuditUser(userId.toString(), Role.ADMIN.name());
+      var auditUser = new ClientDetailResponse.AuditUser(userId.toString(), role.name());
       var response = ClientDetailResponse.builder().id(clientId.toString()).build();
       when(mapper.toDetailResponse(client, auditUser, auditUser)).thenReturn(response);
 
@@ -232,6 +235,62 @@ class ClientServiceTest {
               request.note()
       );
       verifyNoInteractions(userRepository);
+   }
+
+   @ParameterizedTest
+   @EnumSource(Role.class)
+   void update_DeveValidarDocumentoUnicoQuandoInformado(Role role) {
+      UUID userId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+      UUID clientId = UUID.randomUUID();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.getUserId()).thenReturn(userId);
+      when(currentUser.getRole()).thenReturn(role);
+
+      Client client = mock(Client.class);
+      when(client.getCreatedBy()).thenReturn(userId);
+      when(client.getUpdatedBy()).thenReturn(userId);
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.of(client));
+      when(clientRepository.saveAndFlush(client)).thenReturn(client);
+
+      when(clientRepository.existsByDocumentAndBusinessIdAndIdNot("12345678901", businessId, clientId)).thenReturn(false);
+      var request = ClientUpdateRequest.builder()
+              .name("New Name")
+              .phone("9876543210")
+              .document("12345678901")
+              .build();
+
+      var auditUser = new ClientDetailResponse.AuditUser(userId.toString(), role.name());
+      var response = ClientDetailResponse.builder().id(clientId.toString()).build();
+      when(mapper.toDetailResponse(client, auditUser, auditUser)).thenReturn(response);
+
+      clientService.update(clientId, request);
+      verify(clientRepository).existsByDocumentAndBusinessIdAndIdNot("12345678901", businessId, clientId);
+   }
+
+   @Test
+   void update_DeveLancarExcecaoQuandoDocumentoJaCadastrado() {
+      UUID businessId = UUID.randomUUID();
+      UUID clientId = UUID.randomUUID();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+
+      Client client = mock(Client.class);
+      when(clientRepository.existsByDocumentAndBusinessIdAndIdNot("12345678901", businessId, clientId)).thenReturn(true);
+
+      var request = ClientUpdateRequest.builder()
+              .name("New Name")
+              .phone("9876543210")
+              .document("12345678901")
+              .build();
+
+      assertThatThrownBy(() -> clientService.update(clientId, request))
+              .isInstanceOf(BusinessException.class)
+              .hasMessage("Documento já cadastrado no sistema");
+
+      verify(client, never()).updatePartialData(any(), any(), any(), any(), any(), any(), any());
+      verify(clientRepository, never()).saveAndFlush(any());
    }
 
    @Test
@@ -328,4 +387,65 @@ class ClientServiceTest {
 
       verify(clientRepository, never()).saveAndFlush(any());
    }
+
+   @Test
+   void findClientById_UserDeveBuscarClienteComSucesso() {
+      UUID clientId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+
+      Client client = mock(Client.class);
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.of(client));
+
+      var response = ClientDetailResponse.builder().id(clientId.toString()).build();
+
+      when(mapper.toDetailResponse(client, null, null)).thenReturn(response);
+
+      var result = clientService.findClientById(clientId);
+      assertThat(result).isEqualTo(response);
+      verify(clientRepository).findByIdAndBusinessId(clientId, businessId);
+   }
+
+   @Test
+   void findClientById_DeveLancarExcecaoQuandoClienteNaoEncontrado() {
+      UUID clientId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.empty());
+
+      assertThatThrownBy(() -> clientService.findClientById(clientId))
+              .isInstanceOf(ResourceNotFoundException.class)
+              .hasMessage("Cliente não encontrado");
+
+      verifyNoInteractions(mapper, userRepository);
+   }
+
+   @Test
+   void findAllClients_DeveRetornarPaginaMapeada() {
+      UUID businessId = UUID.randomUUID();
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.isAdmin()).thenReturn(false);
+
+      Client client = mock(Client.class);
+      var request = new ClientFilterRequest("João", "99999", true);
+      var summaryResponse = ClientSummaryResponse.builder().id(UUID.randomUUID()).build();
+
+      Pageable pageable = PageRequest.of(0, 10);
+      Page<Client> page = new PageImpl<>(List.of(client), pageable, 1);
+
+      when(clientRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
+      when(mapper.toSummaryResponse(client)).thenReturn(summaryResponse);
+
+      Page<ClientSummaryResponse> result = clientService.findAllClients(request, pageable);
+      assertThat(result.getContent()).containsExactly(summaryResponse);
+      assertThat(result.getTotalElements()).isEqualTo(1);
+      assertThat(result.getNumber()).isEqualTo(0);
+      assertThat(result.getSize()).isEqualTo(10);
+
+      verify(clientRepository).findAll(any(Specification.class), eq(pageable));
+      verify(mapper).toSummaryResponse(client);
+   }
+
 }
