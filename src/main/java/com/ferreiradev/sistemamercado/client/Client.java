@@ -4,6 +4,7 @@ import com.ferreiradev.sistemamercado.common.audit.BaseAudit;
 import com.ferreiradev.sistemamercado.common.exception.BusinessException;
 import jakarta.persistence.*;
 import lombok.Getter;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -11,6 +12,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 @Entity
+@DynamicUpdate
 @Getter
 @Table(name = "clients")
 public class Client extends BaseAudit {
@@ -92,6 +94,11 @@ public class Client extends BaseAudit {
       if (note != null) {
          this.note = note.isBlank() ? null : note.trim();
       }
+   }
+
+   // metodo de dominio para alterar o limite de credito do cliente
+   public void updateCreditLimit(BigDecimal creditLimit) {
+      this.creditLimit = validateCreditLimit(creditLimit);
    }
 
    // Metodos de dominio de validacao de invariantes

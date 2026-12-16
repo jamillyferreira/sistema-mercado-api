@@ -65,5 +65,13 @@ public class ClientController {
 
    }
 
+   @PutMapping("/{id}/credit-limit")
+   @PreAuthorize("hasRole('ADMIN')")
+   public ResponseEntity<ClientCreditLimitResponse> updateCreditLimit(
+           @PathVariable UUID id, @RequestBody @Valid ClientCreditLimitRequest request) {
+      ClientCreditLimitResponse response = clientService.updateCreditLimit(id, request);
+      return ResponseEntity.status(HttpStatus.OK).body(response);
+
+   }
 
 }

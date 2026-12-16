@@ -21,6 +21,5 @@ public record ClientDetailResponse(
         Instant updatedAt,
         AuditUser updatedBy
 ) {
-   public record AuditUser(String id, String role) {
-   }
+
 }

@@ -16,6 +16,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 
@@ -46,7 +47,7 @@ public class ClientService {
       );
 
       Client savedClient = clientRepository.save(client);
-      ClientDetailResponse.AuditUser creator = findAuditUserById(currentUser.getUserId());
+      AuditUser creator = findAuditUserById(currentUser.getUserId());
 
       log.info("Cliente criado com sucesso: {}", savedClient.getId());
       return clientMapper.toDetailResponse(savedClient, creator, creator);
@@ -73,8 +74,8 @@ public class ClientService {
       Client updatedClient = clientRepository.saveAndFlush(client);
 
       // retorna quem criou e quem atualizou
-      ClientDetailResponse.AuditUser creator = findAuditUserById(updatedClient.getCreatedBy());
-      ClientDetailResponse.AuditUser updater = findAuditUserById(updatedClient.getUpdatedBy());
+      AuditUser creator = findAuditUserById(updatedClient.getCreatedBy());
+      AuditUser updater = findAuditUserById(updatedClient.getUpdatedBy());
 
       log.info("Cliente atualizado com sucesso: {}", updatedClient.getId());
       return clientMapper.toDetailResponse(updatedClient, creator, updater);
@@ -90,6 +91,7 @@ public class ClientService {
       Client client = findClientOrThrow(clientId);
       client.deactivate();
       Client updatedClient = clientRepository.saveAndFlush(client);
+
       log.info("Cliente desativado: id={}, active={},", updatedClient.getId(), updatedClient.isActive());
       return clientMapper.toStatusResponse(updatedClient);
    }
@@ -114,8 +116,8 @@ public class ClientService {
    public ClientDetailResponse findClientById(UUID clientId) {
       log.info("Tentativa de consultar cliente por id: {}", clientId);
       Client client = findClientOrThrow(clientId);
-      ClientDetailResponse.AuditUser creator = findAuditUserById(client.getCreatedBy());
-      ClientDetailResponse.AuditUser updater = findAuditUserById(client.getUpdatedBy());
+      AuditUser creator = findAuditUserById(client.getCreatedBy());
+      AuditUser updater = findAuditUserById(client.getUpdatedBy());
 
       log.info("Cliente consultado com sucesso: {}", client.getId());
       return clientMapper.toDetailResponse(client, creator, updater);
@@ -139,6 +141,25 @@ public class ClientService {
       return page.map(clientMapper::toSummaryResponse);
    }
 
+   @Transactional
+   public ClientCreditLimitResponse updateCreditLimit(UUID clientId, ClientCreditLimitRequest request) {
+      log.info("Tentativa de alterar o limite de credito: clientId={}", clientId);
+      if (!currentUser.isAdmin()) {
+         log.warn("Usuario sem permissao para alterar limite de credito");
+         throw new AccessDeniedException("Usuário não tem permissão para essa ação");
+      }
+      Client client = findClientOrThrow(clientId);
+      BigDecimal oldLimit = client.getCreditLimit();
+
+      client.updateCreditLimit(request.creditLimit());
+      Client updatedClient = clientRepository.saveAndFlush(client);
+      log.info("Limite de fiado alterado: clientId={}, de={} para={}",
+              updatedClient.getId(), oldLimit, updatedClient.getCreditLimit());
+
+      AuditUser updater = findAuditUserById(updatedClient.getUpdatedBy());
+      return clientMapper.toCreditLimitResponse(updatedClient, updater);
+   }
+
    private String normalizeDocument(String document) {
       if (document == null || document.isBlank()) {
          return null;
@@ -155,12 +176,10 @@ public class ClientService {
       }
    }
 
-   private ClientDetailResponse.AuditUser findAuditUserById(UUID userId) {
+   private AuditUser findAuditUserById(UUID userId) {
       if (userId == null) return null;
       if (userId.equals(currentUser.getUserId())) {
-         return new ClientDetailResponse.AuditUser(
-                 userId.toString(), currentUser.getRole().name()
-         );
+         return new AuditUser(userId, currentUser.getRole());
       }
       return userRepository.findByIdAndBusinessId(userId, currentUser.getBusinessId())
               .map(clientMapper::toAuditUser)
@@ -175,5 +194,4 @@ public class ClientService {
               });
    }
 
-   // todo: implementar metodo de alterar limite de fiado do cliente, apenas admin pode alterar
 }
