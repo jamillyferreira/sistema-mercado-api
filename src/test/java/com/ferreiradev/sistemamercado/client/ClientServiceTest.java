@@ -74,7 +74,7 @@ class ClientServiceTest {
               .creditLimit(new BigDecimal("400.00"))
               .build();
 
-      var auditUser = new ClientDetailResponse.AuditUser(userId.toString(), Role.ADMIN.name());
+      var auditUser = new AuditUser(userId, Role.ADMIN);
       Instant now = Instant.now();
 
       var response = ClientDetailResponse.builder()
@@ -96,8 +96,8 @@ class ClientServiceTest {
 
       when(clientRepository.save((any(Client.class)))).thenAnswer(invocation -> invocation.getArgument(0));
       when(mapper.toDetailResponse(any(Client.class),
-              any(ClientDetailResponse.AuditUser.class),
-              any(ClientDetailResponse.AuditUser.class)
+              any(AuditUser.class),
+              any(AuditUser.class)
       )).thenReturn(response);
 
       ClientDetailResponse result = clientService.create(request);
@@ -133,7 +133,7 @@ class ClientServiceTest {
               .phone("9123456789")
               .build();
 
-      var auditUser = new ClientDetailResponse.AuditUser(userId.toString(), Role.EMPLOYEE.name());
+      var auditUser = new AuditUser(userId, Role.EMPLOYEE);
       Instant now = Instant.now();
 
       var response = ClientDetailResponse.builder()
@@ -155,8 +155,8 @@ class ClientServiceTest {
 
       when(clientRepository.save((any(Client.class)))).thenAnswer(invocation -> invocation.getArgument(0));
       when(mapper.toDetailResponse(any(Client.class),
-              any(ClientDetailResponse.AuditUser.class),
-              any(ClientDetailResponse.AuditUser.class)
+              any(AuditUser.class),
+              any(AuditUser.class)
       )).thenReturn(response);
 
       ClientDetailResponse result = clientService.create(request);
@@ -218,7 +218,7 @@ class ClientServiceTest {
               .phone("9876543210")
               .build();
 
-      var auditUser = new ClientDetailResponse.AuditUser(userId.toString(), role.name());
+      var auditUser = new AuditUser(userId, role);
       var response = ClientDetailResponse.builder().id(clientId.toString()).build();
       when(mapper.toDetailResponse(client, auditUser, auditUser)).thenReturn(response);
 
@@ -261,7 +261,7 @@ class ClientServiceTest {
               .document("12345678901")
               .build();
 
-      var auditUser = new ClientDetailResponse.AuditUser(userId.toString(), role.name());
+      var auditUser = new AuditUser(userId, role);
       var response = ClientDetailResponse.builder().id(clientId.toString()).build();
       when(mapper.toDetailResponse(client, auditUser, auditUser)).thenReturn(response);
 
@@ -447,5 +447,80 @@ class ClientServiceTest {
       verify(clientRepository).findAll(any(Specification.class), eq(pageable));
       verify(mapper).toSummaryResponse(client);
    }
+
+   @Test
+   void updateCreditLimit_AdminDeveAlterarLimiteDeCreditoComSucesso() {
+      UUID clientId = UUID.randomUUID();
+      UUID businessId = UUID.randomUUID();
+      UUID userId = UUID.randomUUID();
+      Client client = mock(Client.class);
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.getUserId()).thenReturn(userId);
+      when(currentUser.getRole()).thenReturn(Role.ADMIN);
+      when(currentUser.isAdmin()).thenReturn(true);
+
+      when(client.getId()).thenReturn(clientId);
+      when(client.getCreditLimit()).thenReturn(new BigDecimal("0.00"));
+      when(client.getUpdatedBy()).thenReturn(userId);
+
+      var request = new ClientCreditLimitRequest(new BigDecimal("100.00"));
+      var auditUser = new AuditUser(userId, Role.ADMIN);
+      var response = new ClientCreditLimitResponse(clientId, "User test", request.creditLimit(), Instant.now(), auditUser);
+
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.of(client));
+      when(clientRepository.saveAndFlush(client)).thenReturn(client);
+      when(mapper.toCreditLimitResponse(client, auditUser)).thenReturn(response);
+
+      ClientCreditLimitResponse result = clientService.updateCreditLimit(clientId, request);
+      assertThat(result).isEqualTo(response);
+
+      verify(clientRepository).findByIdAndBusinessId(clientId, businessId);
+      verify(client).updateCreditLimit(request.creditLimit());
+      verify(clientRepository).saveAndFlush(client);
+      verify(mapper).toCreditLimitResponse(client, auditUser);
+      verifyNoInteractions(userRepository);
+
+   }
+
+   @Test
+   void updateCreditLimit_DeveLancarExcecaoQuandoClienteNaoEncontrado() {
+      UUID businessId = UUID.randomUUID();
+      UUID clientId = UUID.randomUUID();
+
+      when(currentUser.getBusinessId()).thenReturn(businessId);
+      when(currentUser.isAdmin()).thenReturn(true);
+
+      var request = new ClientCreditLimitRequest(new BigDecimal("100.00"));
+
+      when(clientRepository.findByIdAndBusinessId(clientId, businessId)).thenReturn(Optional.empty());
+
+      assertThatThrownBy(() -> clientService.updateCreditLimit(clientId, request))
+              .isInstanceOf(ResourceNotFoundException.class)
+              .hasMessage("Cliente não encontrado");
+
+      verify(clientRepository).findByIdAndBusinessId(clientId, businessId);
+      verify(clientRepository, never()).saveAndFlush(any());
+      verifyNoInteractions(mapper, userRepository);
+   }
+
+   @Test
+   void updateCreditLimit_EmployeeNaoDeveAlterarLimiteDeCredito() {
+      UUID businessId = UUID.randomUUID();
+      UUID clientId = UUID.randomUUID();
+
+      when(currentUser.isAdmin()).thenReturn(false);
+
+      var request = new ClientCreditLimitRequest(new BigDecimal("100.00"));
+
+      assertThatThrownBy(() -> clientService.updateCreditLimit(clientId, request))
+              .isInstanceOf(AccessDeniedException.class)
+              .hasMessage("Usuário não tem permissão para essa ação");
+
+      verify(clientRepository, never()).findByIdAndBusinessId(clientId, businessId);
+      verify(clientRepository, never()).saveAndFlush(any());
+      verifyNoInteractions(mapper, userRepository);
+   }
+
 
 }
